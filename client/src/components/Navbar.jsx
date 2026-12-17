@@ -1,13 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Atom, ShieldAlert, Play, Radio, UserCheck } from 'lucide-react';
+import { Atom, Play, Radio, UserCheck } from 'lucide-react';
 
 export default function Navbar({ connected, participant, eventStatus }) {
   const { pathname } = useLocation();
 
   const navItems = [
     { to: '/', label: 'Portal', icon: Atom },
-    { to: participant ? '/play' : '/register', label: participant ? 'Timeline Arena' : 'Enter Event', icon: Play },
-    { to: '/admin', label: 'TVA Admin', icon: ShieldAlert }
+    { to: participant ? '/play' : '/register', label: participant ? 'Timeline Arena' : 'Enter Event', icon: Play }
   ];
 
   const statusColors = {
@@ -21,8 +20,12 @@ export default function Navbar({ connected, participant, eventStatus }) {
     <header className="sticky top-0 z-40 border-b border-purple-500/20 bg-[#070812]/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link to="/" className="group flex items-center gap-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-purple-400/40 bg-gradient-to-br from-purple-600/30 via-sky-500/20 to-red-600/30 shadow-[0_0_20px_rgba(168,85,247,0.35)] transition group-hover:scale-105">
-            <Atom className="h-5 w-5 text-purple-300 transition-transform duration-500 group-hover:rotate-90" />
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-full transition group-hover:scale-105">
+            <img
+              src={`${import.meta.env.BASE_URL}marvel-logo.png`}
+              alt="Marvel"
+              className="h-10 w-10 rounded-full object-contain drop-shadow-[0_0_14px_rgba(239,68,68,0.45)]"
+            />
           </div>
           <div className="leading-tight">
             <div className="font-display text-xs font-extrabold tracking-widest text-white sm:text-sm">

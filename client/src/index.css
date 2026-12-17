@@ -1,14 +1,30 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 @layer base {
   :root {
-    --font-display: 'Orbitron', system-ui, sans-serif;
+    --font-display: 'Orange Avenue DEMO', 'Orange Avenue', 'Cormorant Garamond', Georgia, serif;
     --font-hud: 'Rajdhani', system-ui, sans-serif;
     --font-body: 'Inter', system-ui, sans-serif;
   }
 
+  html,
   body {
     font-family: var(--font-body);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  body {
     background-color: #06070d;
     background-image:
       radial-gradient(circle at 18% 12%, rgba(168, 85, 247, 0.16), transparent 36%),

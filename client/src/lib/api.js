@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export function getApiUrl(path) {
-  return `${API_BASE}${path}`;
+  if (API_BASE) return `${API_BASE}${path}`;
+  return `${BASE_PATH}${path}`;
 }
 
 export function getWsUrl() {
@@ -18,7 +20,7 @@ export function getWsUrl() {
   if (window.location.port === '5173') {
     return `${proto}//${window.location.hostname}:3001`;
   }
-  return `${proto}//${window.location.host}`;
+  return `${proto}//${window.location.host}${BASE_PATH}/ws`;
 }
 
 export const STORAGE_KEYS = {
