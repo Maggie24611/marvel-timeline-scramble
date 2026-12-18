@@ -64,6 +64,8 @@ export function useMultiverseSocket(onMessage) {
     let ws = null;
     let reconnectTimer = null;
     let closed = false;
+    let everOpened = false;
+    let failures = 0;
 
     function connect() {
       if (closed) return;
@@ -74,12 +76,20 @@ export function useMultiverseSocket(onMessage) {
           ? `${baseWs}?adminToken=${encodeURIComponent(adminToken)}`
           : baseWs;
         ws = new WebSocket(wsUrl);
-        ws.onopen = () => setConnected(true);
+        ws.onopen = () => {
+          everOpened = true;
+          failures = 0;
+          setConnected(true);
+        };
         ws.onclose = () => {
           setConnected(false);
-          if (!closed) {
-            reconnectTimer = setTimeout(connect, 2500);
+          if (closed) return;
+          failures += 1;
+          if (!everOpened && failures >= 2) {
+            // Serverless hosts (e.g. Vercel) do not support WebSockets; rely on HTTP polling
+            return;
           }
+          reconnectTimer = setTimeout(connect, everOpened ? 2500 : 4000);
         };
         ws.onerror = () => {
           setConnected(false);
@@ -94,7 +104,10 @@ export function useMultiverseSocket(onMessage) {
         };
       } catch {
         setConnected(false);
-        reconnectTimer = setTimeout(connect, 3000);
+        failures += 1;
+        if (everOpened || failures < 2) {
+          reconnectTimer = setTimeout(connect, 3000);
+        }
       }
     }
 

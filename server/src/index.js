@@ -4,7 +4,7 @@ import cors from 'cors';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 
@@ -21,9 +21,12 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3001);
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'tva-multiverse-admin';
 
-const app = express();
+function getAdminPassword() {
+  return process.env.TIMELINE_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'tva-multiverse-admin';
+}
+
+export const app = express();
 app.use(
   cors({
     origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL, 'http://localhost:5173'] : true,
@@ -32,11 +35,32 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 
-const db = await createDatabase();
-const httpServer = createServer(app);
-const wss = new WebSocketServer({ server: httpServer });
+let db = null;
+let dbInitPromise = null;
+let wss = null;
+
+export async function initDatabase() {
+  if (db) return db;
+  if (!dbInitPromise) {
+    dbInitPromise = createDatabase().then((instance) => {
+      db = instance;
+      return instance;
+    });
+  }
+  return dbInitPromise;
+}
+
+app.use(async (_req, _res, next) => {
+  try {
+    await initDatabase();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
 
 function broadcast(type, payload, { adminOnly = false } = {}) {
+  if (!wss) return;
   const message = JSON.stringify({ type, payload, timestamp: new Date().toISOString() });
   for (const client of wss.clients) {
     if (client.readyState === 1 && (!adminOnly || client.isAdmin)) {
@@ -577,7 +601,7 @@ app.get('/api/game/results', requireParticipant, async (req, res) => {
 
 app.post('/api/admin/login', (req, res) => {
   const password = String(req.body?.password || '');
-  if (!safeComparePassword(password, ADMIN_PASSWORD)) {
+  if (!safeComparePassword(password, getAdminPassword())) {
     return res.status(401).json({ error: 'Invalid TVA Admin credentials.' });
   }
   const token = signToken({ role: 'admin', issuedAt: Date.now() }, 60 * 60 * 12);
@@ -846,42 +870,58 @@ app.get('/api/admin/export-csv', requireAdmin, async (_req, res) => {
   res.send(csv);
 });
 
-// Serve built frontend in production when client/dist exists
-const clientDist = join(__dirname, '../../client/dist');
-if (existsSync(clientDist)) {
-  app.use(express.static(clientDist));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api')) return next();
-    res.sendFile(join(clientDist, 'index.html'));
-  });
+export async function createApp() {
+  const database = await initDatabase();
+  return { app, db: database };
 }
 
-wss.on('connection', async (ws, req) => {
-  try {
-    const reqUrl = new URL(req.url || '/', 'http://localhost');
-    const adminTokenParam = reqUrl.searchParams.get('adminToken');
-    const decoded = verifyToken(adminTokenParam);
-    ws.isAdmin = Boolean(decoded && decoded.role === 'admin');
+const isDirectRun =
+  process.argv[1] &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 
-    const config = await db.getConfig();
-    const initPayload = {
-      config: publicConfigView(config)
-    };
-    if (ws.isAdmin) {
-      initPayload.leaderboard = await buildLeaderboardData();
-    }
+if (isDirectRun) {
+  await initDatabase();
 
-    ws.send(
-      JSON.stringify({
-        type: 'init',
-        payload: initPayload
-      })
-    );
-  } catch (err) {
-    console.error('WebSocket init error:', err);
+  // Serve built frontend in production when client/dist exists
+  const clientDist = join(__dirname, '../../client/dist');
+  if (existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) return next();
+      res.sendFile(join(clientDist, 'index.html'));
+    });
   }
-});
 
-httpServer.listen(PORT, () => {
-  console.log(`[Multiverse API] Running on http://localhost:${PORT} (DB: ${db.mode})`);
-});
+  const httpServer = createServer(app);
+  wss = new WebSocketServer({ server: httpServer });
+
+  wss.on('connection', async (ws, req) => {
+    try {
+      const reqUrl = new URL(req.url || '/', 'http://localhost');
+      const adminTokenParam = reqUrl.searchParams.get('adminToken');
+      const decoded = verifyToken(adminTokenParam);
+      ws.isAdmin = Boolean(decoded && decoded.role === 'admin');
+
+      const config = await db.getConfig();
+      const initPayload = {
+        config: publicConfigView(config)
+      };
+      if (ws.isAdmin) {
+        initPayload.leaderboard = await buildLeaderboardData();
+      }
+
+      ws.send(
+        JSON.stringify({
+          type: 'init',
+          payload: initPayload
+        })
+      );
+    } catch (err) {
+      console.error('WebSocket init error:', err);
+    }
+  });
+
+  httpServer.listen(PORT, () => {
+    console.log(`[Multiverse API] Running on http://localhost:${PORT} (DB: ${db.mode})`);
+  });
+}

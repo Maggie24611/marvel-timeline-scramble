@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -41,7 +42,10 @@ function parseJsonField(value, fallback = []) {
 
 class SqliteAdapter {
   constructor() {
-    const dbPath = process.env.SQLITE_DB_PATH || join(DATA_DIR, 'multiverse.db');
+    const defaultDbPath = process.env.VERCEL
+      ? join(os.tmpdir(), 'multiverse.db')
+      : join(DATA_DIR, 'multiverse.db');
+    const dbPath = process.env.TIMELINE_SQLITE_DB_PATH || process.env.SQLITE_DB_PATH || defaultDbPath;
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.mode = 'sqlite';

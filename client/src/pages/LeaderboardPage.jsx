@@ -35,15 +35,21 @@ export default function LeaderboardPage({ liveLeaderboard, connected, participan
       setUnauthorized(true);
       return;
     }
-    apiRequest('/api/leaderboard', { adminToken })
-      .then((res) => {
-        setData(res);
-        setUnauthorized(false);
-      })
-      .catch(() => {
-        setUnauthorized(true);
-      });
-  }, [adminToken]);
+    const fetchLeaderboard = () => {
+      apiRequest('/api/leaderboard', { adminToken })
+        .then((res) => {
+          setData(res);
+          setUnauthorized(false);
+        })
+        .catch(() => {
+          setUnauthorized(true);
+        });
+    };
+    fetchLeaderboard();
+    if (connected) return;
+    const timer = setInterval(fetchLeaderboard, 10000);
+    return () => clearInterval(timer);
+  }, [adminToken, connected]);
 
   if (unauthorized) {
     return (

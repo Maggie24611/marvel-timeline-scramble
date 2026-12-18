@@ -70,6 +70,19 @@ function AppShell() {
     }
   });
 
+  // Fallback HTTP polling when WebSocket is unavailable (e.g. serverless deployment)
+  useEffect(() => {
+    if (connected) return;
+    const poll = setInterval(() => {
+      apiRequest('/api/config')
+        .then((res) => {
+          if (res.config) setConfig(res.config);
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => clearInterval(poll);
+  }, [connected]);
+
   function handleRegistered(data) {
     localStorage.setItem(STORAGE_KEYS.PARTICIPANT_TOKEN, data.token);
     setToken(data.token);
