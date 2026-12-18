@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -23,6 +23,7 @@ function AppShell() {
   const [cards, setCards] = useState([]);
   const [results, setResults] = useState(null);
   const [liveLeaderboard, setLiveLeaderboard] = useState(null);
+  const configSnapRef = useRef('');
 
   const restoreSession = useCallback(async (sessionToken) => {
     if (!sessionToken) return;
@@ -31,21 +32,32 @@ function AppShell() {
       setParticipant(data.participant);
       setAttempt(data.attempt);
       setCards(data.cards || []);
-      if (data.config) setConfig(data.config);
+      if (data.config) {
+        const nextSnap = JSON.stringify(data.config);
+        configSnapRef.current = nextSnap;
+        setConfig(data.config);
+      }
       if (data.results) setResults(data.results);
-    } catch {
-      localStorage.removeItem(STORAGE_KEYS.PARTICIPANT_TOKEN);
-      setToken('');
-      setParticipant(null);
-      setAttempt(null);
-      setCards([]);
-      setResults(null);
+    } catch (err) {
+      if (err?.status === 401) {
+        localStorage.removeItem(STORAGE_KEYS.PARTICIPANT_TOKEN);
+        setToken('');
+        setParticipant(null);
+        setAttempt(null);
+        setCards([]);
+        setResults(null);
+      }
     }
   }, []);
 
   useEffect(() => {
     apiRequest('/api/config')
-      .then((res) => setConfig(res.config))
+      .then((res) => {
+        if (res.config) {
+          configSnapRef.current = JSON.stringify(res.config);
+          setConfig(res.config);
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -74,9 +86,16 @@ function AppShell() {
   useEffect(() => {
     if (connected) return;
     const poll = setInterval(() => {
+      if (document.hidden) return;
       apiRequest('/api/config')
         .then((res) => {
-          if (res.config) setConfig(res.config);
+          if (res.config) {
+            const nextSnap = JSON.stringify(res.config);
+            if (nextSnap !== configSnapRef.current) {
+              configSnapRef.current = nextSnap;
+              setConfig(res.config);
+            }
+          }
         })
         .catch(() => {});
     }, 15000);

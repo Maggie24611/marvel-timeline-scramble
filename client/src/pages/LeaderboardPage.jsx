@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -22,11 +22,16 @@ export default function LeaderboardPage({ liveLeaderboard, connected, participan
   const [adminToken] = useState(() => localStorage.getItem(STORAGE_KEYS.ADMIN_TOKEN) || '');
   const [data, setData] = useState(liveLeaderboard || { entries: [], stats: {} });
   const [unauthorized, setUnauthorized] = useState(!adminToken);
+  const dataSnapRef = useRef('');
   const isProjector = searchParams.get('projector') === '1';
 
   useEffect(() => {
     if (liveLeaderboard && adminToken) {
-      setData(liveLeaderboard);
+      const nextSnap = JSON.stringify(liveLeaderboard);
+      if (nextSnap !== dataSnapRef.current) {
+        dataSnapRef.current = nextSnap;
+        setData(liveLeaderboard);
+      }
     }
   }, [liveLeaderboard, adminToken]);
 
@@ -36,13 +41,20 @@ export default function LeaderboardPage({ liveLeaderboard, connected, participan
       return;
     }
     const fetchLeaderboard = () => {
+      if (document.hidden) return;
       apiRequest('/api/leaderboard', { adminToken })
         .then((res) => {
-          setData(res);
+          const nextSnap = JSON.stringify(res);
+          if (nextSnap !== dataSnapRef.current) {
+            dataSnapRef.current = nextSnap;
+            setData(res);
+          }
           setUnauthorized(false);
         })
-        .catch(() => {
-          setUnauthorized(true);
+        .catch((err) => {
+          if (err?.status === 401 || err?.status === 403) {
+            setUnauthorized(true);
+          }
         });
     };
     fetchLeaderboard();
